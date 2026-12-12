@@ -126,8 +126,9 @@ async def process_text_request(message: Message, text: str) -> None:
 
     # Regular LLM request
     history = await get_context_messages(chat_id)
-    # Keep the user's own words — `formatted` below is the bot's answer
-    user_text = text
+    # Prefix the speaker so the model can tell several people apart
+    speaker = message.from_user.first_name if message.from_user else None
+    user_text = f"{speaker}: {text}" if speaker else text
     llm_response = await llm_utils.get_llm_response(user_text, chat_id=chat_id, history=history)
     formatted, entities = convert(llm_response)
     log_message(request_type='llm_question', message=message, llm_response=llm_response)

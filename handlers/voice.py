@@ -7,7 +7,8 @@ from aiogram.types import Message, reaction_type_emoji
 from core.app import bot
 from core.constants import REPLY_CHUNK_LIMIT
 from utils import stt_utils
-from utils.logging_utils import log_message
+from utils.db_utils import update_message_text
+from utils.logging_utils import log_message, log_error
 from utils.text_utils import split_long_text
 
 voice_router = Router()
@@ -16,6 +17,11 @@ voice_router = Router()
 async def reply_transcript(message: Message, stt_response: str | None) -> None:
     if stt_response:
         log_message(request_type='stt_request', message=message, stt_response=stt_response)
+        # Put the transcript where the history keeps text, so /summary sees it
+        try:
+            await update_message_text(message.chat.id, message.message_id, stt_response)
+        except Exception as e:
+            log_error(request_type='stt_request', message=message, error=e)
         # Escape first: HTML entities make the text longer, so the chunks
         # must be measured after escaping to stay under Telegram's limit.
         escaped = html.escape(stt_response)

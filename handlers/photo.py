@@ -77,7 +77,9 @@ async def process_single_photo(message: Message) -> None:
     await send_response(message, response)
 
     chat_id = message.chat.id
-    await save_context_message(chat_id, "user", caption or "📷 Фото")
+    speaker = message.from_user.first_name if message.from_user else None
+    user_text = f"{speaker}: {caption or '📷 Фото'}" if speaker else (caption or "📷 Фото")
+    await save_context_message(chat_id, "user", user_text)
     await save_context_message(chat_id, "assistant", response)
     await trim_context(chat_id, keep_users=CONTEXT_LIMIT)
 
@@ -117,7 +119,9 @@ async def process_album(messages: list[Message]) -> None:
     await send_response(first_message, response)
 
     chat_id = first_message.chat.id
-    await save_context_message(chat_id, "user", caption or "📷 Фото")
+    speaker = first_message.from_user.first_name if first_message.from_user else None
+    user_text = f"{speaker}: {caption or '📷 Фото'}" if speaker else (caption or "📷 Фото")
+    await save_context_message(chat_id, "user", user_text)
     await save_context_message(chat_id, "assistant", response)
     await trim_context(chat_id, keep_users=CONTEXT_LIMIT)
 

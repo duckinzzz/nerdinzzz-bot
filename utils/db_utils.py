@@ -169,6 +169,17 @@ async def save_message(
                                """, chat_id, message_id, user_id, text)
 
 
+async def update_message_text(chat_id: int, message_id: int, text: str) -> None:
+    """Replace the stored text of a message (e.g. with its STT transcript)."""
+    async with pool.acquire() as conn:
+        await conn.execute("""
+                           UPDATE message_history
+                           SET text = $3
+                           WHERE chat_id = $1
+                             AND message_id = $2
+                           """, chat_id, message_id, text)
+
+
 async def get_last_messages(
         chat_id: int,
         limit: int = MESSAGE_HISTORY_LIMIT
