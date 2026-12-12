@@ -87,6 +87,5 @@ jobs:
 
             IMAGE_TAG=${{ github.sha }}
 
-            echo "${{ secrets.GHCR_PAT }}" | docker login ghcr.io -u duckinzzz --password-stdin
             docker compose pull
             docker compose up -d --force-recreate --remove-orphans
