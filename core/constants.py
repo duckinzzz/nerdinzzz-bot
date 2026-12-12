@@ -8,7 +8,8 @@ TIMEZONE = "Asia/Vladivostok"
 MESSAGE_HISTORY_LIMIT = 100
 
 # Max user messages kept in the LLM dialog context
-CONTEXT_LIMIT = 20
+# (with their replies — up to twice as many messages total)
+CONTEXT_LIMIT = 50
 
 # Telegram rejects text messages longer than this (Bot API limit)
 TELEGRAM_TEXT_LIMIT = 4096
