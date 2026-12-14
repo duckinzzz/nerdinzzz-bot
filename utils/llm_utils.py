@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import html
 import re
@@ -6,6 +7,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from aiogram import types
+from aiogram.exceptions import TelegramNetworkError
 from openai import AsyncOpenAI, APIStatusError
 
 from core.app import bot
@@ -50,15 +52,23 @@ def encode_image(image_path: str) -> str:
         return base64.b64encode(image_file.read()).decode("utf-8")
 
 
-async def download_photo_to_base64(bot, photo: types.PhotoSize) -> str:
+async def download_photo_to_base64(bot, photo: types.PhotoSize, attempts: int = 3) -> str:
     """
     Download photo from Telegram and return base64 string.
+    Retries transient network errors — api.telegram.org occasionally resets connections.
     """
-    with tempfile.NamedTemporaryFile(delete=False, suffix=".jpg") as tmp:
-        file = await bot.get_file(photo.file_id)
-        await bot.download_file(file.file_path, tmp.name)
-        tmp.flush()
-        return encode_image(tmp.name)
+    for attempt in range(1, attempts + 1):
+        try:
+            file = await bot.get_file(photo.file_id)
+            with tempfile.NamedTemporaryFile(delete=False, suffix=".jpg") as tmp:
+                await bot.download_file(file.file_path, tmp.name)
+                tmp.flush()
+                return encode_image(tmp.name)
+        except TelegramNetworkError:
+            if attempt == attempts:
+                raise
+            await asyncio.sleep(attempt)
+    raise AssertionError("unreachable")
 
 
 async def get_ocr_response(caption: str, photos: list[types.PhotoSize]) -> str:
@@ -80,25 +90,8 @@ async def get_ocr_response(caption: str, photos: list[types.PhotoSize]) -> str:
     Никаких вступлений, приветствий, прощаний. Отвечай по делу.
     """
 
-    # Encode all photos to base64
-    encoded_photos = []
-    for photo in photos:
-        b64 = await download_photo_to_base64(bot, photo)
-        encoded_photos.append({
-            "type": "image_url",
-            "image_url": {"url": f"data:image/jpeg;base64,{b64}"}
-        })
-
-    user_content = [{"type": "text", "text": caption}] + encoded_photos
-
-    messages = [
-        {"role": "system", "content": system_prompt.lower()},
-        {"role": "user", "content": user_content}
-    ]
-
     kwargs: dict = {
         "model": OCR_MODEL,
-        "messages": messages,
         "temperature": 0.7,
         "max_completion_tokens": 4096,
         "top_p": 1,
@@ -107,6 +100,23 @@ async def get_ocr_response(caption: str, photos: list[types.PhotoSize]) -> str:
     }
 
     try:
+        # Encode all photos to base64
+        encoded_photos = []
+        for photo in photos:
+            b64 = await download_photo_to_base64(bot, photo)
+            encoded_photos.append({
+                "type": "image_url",
+                "image_url": {"url": f"data:image/jpeg;base64,{b64}"}
+            })
+
+        user_content = [{"type": "text", "text": caption}] + encoded_photos
+
+        messages = [
+            {"role": "system", "content": system_prompt.lower()},
+            {"role": "user", "content": user_content}
+        ]
+        kwargs["messages"] = messages
+
         completion = await client.chat.completions.create(**kwargs)
         raw = completion.choices[0].message.content or ""
 
